@@ -284,10 +284,30 @@ async function adminRoute(req, env, url, path, h) {
   const m = await readManifest(env, id);
   if (!m) return J({ error: "Gallery not found." }, 404);
 
+  if (parts[2] === "info" && req.method === "GET") {
+    const u = await usage(env);
+    return J({ id, title: m.title, ready: !!m.ready, expiresAt: m.expiresAt, locked: !!m.pw, next: Math.max(m.next || 0, ...m.files.map((f) => f.n + 1), 0), files: m.files, free: Math.max(0, u.cap - u.used - u.reserved), galleryMax: galleryMax(env), maxFiles: maxFiles(env) });
+  }
+  if (parts[2] === "thumb" && /^\d{1,4}$/.test(parts[3] || "") && req.method === "GET") {
+    const o = (await env.DELIVERIES.get(id + "/t/" + parts[3])) || (await env.DELIVERIES.get(id + "/v/" + parts[3]));
+    if (!o) return J({ error: "No preview." }, 404);
+    return new Response(o.body, { headers: { "Content-Type": "image/jpeg", "Cache-Control": "private, max-age=300", ...SEC, ...h } });
+  }
+  // Before adding files to a finished gallery: is there room (space, size, file count)?
+  if (parts[2] === "more" && req.method === "POST") {
+    const b = await body();
+    const bytes = Math.max(0, Math.floor(+b.bytes || 0)), planned = Math.max(bytes, Math.floor(+b.planned || bytes)), count = Math.max(0, Math.floor(+b.count || 0));
+    const have = m.files.reduce((a, f) => a + f.size, 0);
+    if (have + bytes > galleryMax(env)) return J({ error: "A gallery can hold at most " + Math.round(galleryMax(env) / 1048576) + " MB. It has " + Math.round(have / 1048576) + " MB and you are adding " + Math.round(bytes / 1048576) + " MB." }, 413);
+    if (m.files.length + count > maxFiles(env)) return J({ error: "At most " + maxFiles(env) + " files per gallery." }, 413);
+    const u = await usage(env);
+    if (u.used + u.reserved + planned > u.cap) return J({ error: "Not enough delivery space: " + Math.round(Math.max(0, u.cap - u.used - u.reserved) / 1048576) + " MB free, this needs " + Math.round(planned / 1048576) + " MB. Delete an old gallery or remove files first." }, 507);
+    return J({ ok: true, next: Math.max(m.next || 0, ...m.files.map((f) => f.n + 1), 0) });
+  }
+
   // uploads: o = original, t = grid preview, v = large preview
   if ((parts[2] === "o" || parts[2] === "t" || parts[2] === "v") && /^\d{1,4}$/.test(parts[3] || "")) {
     const kind = parts[2], n = parts[3], key = id + "/" + kind + "/" + n;
-    if (m.ready && !b0(url, "more")) return J({ error: "This gallery is already finished." }, 409);
     if (!parts[4] && req.method === "PUT") {
       const len = +req.headers.get("Content-Length");
       const lim = kind === "o" ? SINGLE_MAX : 8 * 1024 * 1024;
@@ -334,14 +354,16 @@ async function adminRoute(req, env, url, path, h) {
       files.push({ n, name: safeName(x.name, n), size, type: String(x.type || "application/octet-stream").slice(0, 100), crc: (+x.crc) >>> 0, w: Math.max(0, Math.floor(+x.w || 0)), h: Math.max(0, Math.floor(+x.h || 0)), dur: Math.max(0, Math.round(+x.dur || 0)), t: have.has(id + "/t/" + n), v: have.has(id + "/v/" + n) });
     }
     if (total > galleryMax(env)) return J({ error: "A gallery can hold at most " + Math.round(galleryMax(env) / 1048576) + " MB." }, 413);
+    // files being dropped from the list free their space, so count them as already gone
+    const keep = new Set(["manifest.json"]); files.forEach((f) => { keep.add("o/" + f.n); if (f.t) keep.add("t/" + f.n); if (f.v) keep.add("v/" + f.n); });
+    const stray = [...have.keys()].filter((k) => !keep.has(k.slice(id.length + 1)));
+    const strayBytes = stray.reduce((a, k) => a + have.get(k), 0);
     const u = await usage(env);
-    if (u.used + u.reserved > u.cap) return J({ error: "The delivery space is full." }, 507);
+    if (u.used - strayBytes + u.reserved > u.cap) return J({ error: "The delivery space is full." }, 507);
+    m.next = Math.max(m.next || 0, ...files.map((f) => f.n + 1), 0);
     m.files = files; m.ready = true; m.planned = total;
     if (b.title) m.title = String(b.title).trim().slice(0, 120) || m.title;
     await writeManifest(env, m);
-    // remove strays (uploads that are not in the final list)
-    const keep = new Set(["manifest.json"]); files.forEach((f) => { keep.add("o/" + f.n); if (f.t) keep.add("t/" + f.n); if (f.v) keep.add("v/" + f.n); });
-    const stray = [...have.keys()].filter((k) => !keep.has(k.slice(id.length + 1)));
     for (let i = 0; i < stray.length; i += 500) await env.DELIVERIES.delete(stray.slice(i, i + 500));
     return J({ ok: true, url: galleryBase(env) + "/" + id, total });
   }
@@ -362,7 +384,6 @@ async function adminRoute(req, env, url, path, h) {
   }
   return J({ error: "Not found." }, 404);
 }
-const b0 = (url, k) => url.searchParams.get(k) === "1";
 
 /* ---------- entry points ---------- */
 // Returns a Response for delivery routes, or null so the caller continues with its own routes.

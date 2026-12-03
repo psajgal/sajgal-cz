@@ -2039,12 +2039,12 @@
       list.innerHTML = "";
       if (!i.galleries.length) list.appendChild(h("p", { class: "empty", text: "No deliveries yet." }));
       i.galleries.forEach(function (g) {
-        var edit = h("button", { type: "button", class: "btn", text: "Edit" }), copy = h("button", { type: "button", class: "btn", text: "Copy link" }), del = h("button", { type: "button", class: "btn", text: "Delete" });
+        var edit = h("button", { type: "button", class: "btn", text: "Settings" }), filesBtn = h("button", { type: "button", class: "btn", text: "Files", disabled: g.ready ? null : "disabled" }), copy = h("button", { type: "button", class: "btn", text: "Copy link" }), del = h("button", { type: "button", class: "btn", text: "Delete" });
         var open = h("a", { class: "btn", href: g.url, target: "_blank", rel: "noopener", text: "Open" });
-        copy.onclick = function () { dlCopy(g.url, copy); }; edit.onclick = function () { editDelivery(g); }; del.onclick = function () { deleteDelivery(g); };
+        copy.onclick = function () { dlCopy(g.url, copy); }; edit.onclick = function () { editDelivery(g); }; filesBtn.onclick = function () { if (!dlRunning) editFiles(g); }; del.onclick = function () { deleteDelivery(g); };
         list.appendChild(h("div", { class: "dlrow" + (g.expired ? " off" : "") }, [
           h("div", { class: "dlinfo" }, [h("strong", { text: g.title }), h("span", { class: "hint", text: (g.ready ? g.files + " files" : "unfinished upload") + " · " + mb(g.bytes) + " · created " + dlDate(g.createdAt) + " · " + dlExpiry(g) + (g.locked ? " · password" : "") }), h("span", { class: "dlurl", text: g.url })]),
-          h("div", { class: "dlbtns" }, [copy, open, edit, del])
+          h("div", { class: "dlbtns" }, [copy, open, filesBtn, edit, del])
         ]));
       });
     }
@@ -2068,6 +2068,118 @@
         };
         return [save, h("button", { type: "button", class: "btn", text: "Cancel", onclick: c })];
       });
+    }
+    // Add or remove files in a finished gallery. Removing only takes effect when you press Save.
+    function editFiles(g) {
+      formBox.innerHTML = ""; msg.textContent = "";
+      var card = h("div", { class: "dlnew" }, [h("h3", { class: "sec", text: "Files in \"" + g.title + "\"" }), h("p", { class: "hint", text: "Loading…" })]);
+      formBox.appendChild(card);
+      mediaCall("/dl/" + g.id + "/info").then(function (info) { build(info); }).catch(function (e) { card.lastChild.className = "msg err"; card.lastChild.textContent = e.message; });
+      function build(info) {
+        var kept = info.files.slice(), removed = {}, added = [], thumbs = {}, thumbQ = [], thumbBusy = false;
+        var orig = info.files.slice();
+        var fl = h("div", { class: "dlfiles" }), sum = h("p", { class: "hint" }), status = h("p", { class: "msg", role: "status" }), prog = h("div", { class: "dlprog", hidden: "hidden" });
+        var pick = h("input", { type: "file", multiple: "multiple", hidden: "hidden" });
+        var dz = h("div", { class: "dldrop", tabindex: "0", role: "button", text: "Drop more photos and videos here, or click to choose" });
+        var save = h("button", { type: "button", class: "btn primary", text: "Save changes", disabled: "disabled" }), cancel = h("button", { type: "button", class: "btn", text: "Close" });
+        card.innerHTML = "";
+        [h("h3", { class: "sec", text: "Files in \"" + info.title + "\"" }), h("p", { class: "hint", text: "Remove files with ✕ (you can undo before saving) and add new ones. Changes apply when you press Save; the link stays the same." }), dz, pick, sum, fl, h("div", { class: "dlbtns" }, [save, cancel]), prog, status].forEach(function (x) { card.appendChild(x); });
+        function fkey(f) { return f.name + "|" + f.size + "|" + f.lastModified; }
+        function totals() {
+          var keepN = kept.filter(function (f) { return !removed[f.n]; }), bytes = keepN.reduce(function (a, f) { return a + f.size; }, 0), addB = added.reduce(function (a, f) { return a + f.size; }, 0);
+          return { keep: keepN, count: keepN.length + added.length, bytes: bytes + addB, addBytes: addB, removedN: kept.length - keepN.length };
+        }
+        function recalc() {
+          var t = totals(), over = "";
+          if (t.bytes > info.galleryMax) over = "Too big: a gallery can hold at most " + mb(info.galleryMax) + ".";
+          else if (t.count > info.maxFiles) over = "Too many files: at most " + info.maxFiles + ".";
+          else if (t.count < 1) over = "A gallery needs at least one file. Delete the whole delivery instead.";
+          else if (t.addBytes + added.length * 1.2e6 > info.free + kept.filter(function (f) { return removed[f.n]; }).reduce(function (a, f) { return a + f.size; }, 0)) over = "Not enough delivery space (" + mb(info.free) + " free).";
+          sum.className = "hint" + (over ? " err" : "");
+          sum.textContent = over || (t.count + " files, " + mb(t.bytes) + (t.removedN ? " · removing " + t.removedN : "") + (added.length ? " · adding " + added.length : ""));
+          save.disabled = !!over || (!t.removedN && !added.length) || dlRunning;
+        }
+        function paint() {
+          if (dlRunning) return;
+          fl.innerHTML = "";
+          kept.forEach(function (f) {
+            var gone = !!removed[f.n], x = h("button", { type: "button", class: "dlx", title: (gone ? "Undo remove " : "Remove ") + f.name, "aria-label": (gone ? "Undo remove " : "Remove ") + f.name, text: gone ? "↺" : "✕" });
+            x.onclick = function () { if (gone) delete removed[f.n]; else removed[f.n] = 1; recalc(); paint(); };
+            var vis = thumbs["k" + f.n] ? h("img", { src: thumbs["k" + f.n], alt: "" }) : h("span", { class: "dlext", text: /^video\//.test(f.type) ? "VIDEO" : (f.name.split(".").pop() || "file").slice(0, 5).toUpperCase() });
+            var tile = h("div", { class: "dlfile" + (gone ? " gone" : "") }, [h("div", { class: "dlthumb" }, [vis, /^video\//.test(f.type) ? h("span", { class: "dlplay", text: "▶" }) : null, x]), h("span", { class: "dlname", title: f.name, text: f.name }), h("span", { class: "hint", text: gone ? "will be removed" : mb(f.size) })]);
+            fl.appendChild(tile);
+          });
+          added.forEach(function (f) {
+            var k = fkey(f), type = dlType(f), x = h("button", { type: "button", class: "dlx", title: "Remove " + f.name, "aria-label": "Remove " + f.name, text: "✕" });
+            x.onclick = function () { added = added.filter(function (a) { return a !== f; }); if (thumbs[k]) { URL.revokeObjectURL(thumbs[k]); delete thumbs[k]; } recalc(); paint(); };
+            var vis = thumbs[k] ? h("img", { src: thumbs[k], alt: "" }) : h("span", { class: "dlext", text: /^video\//.test(type) ? "VIDEO" : (f.name.split(".").pop() || "file").slice(0, 5).toUpperCase() });
+            fl.appendChild(h("div", { class: "dlfile new" }, [h("div", { class: "dlthumb" }, [vis, /^video\//.test(type) && thumbs[k] ? h("span", { class: "dlplay", text: "▶" }) : null, x]), h("span", { class: "dlname", title: f.name, text: f.name }), h("span", { class: "hint", text: "new · " + mb(f.size) })]));
+          });
+        }
+        // Existing previews come from the upload service (needs the secret, so they are fetched with it and shown as blobs).
+        var existingQ = kept.filter(function (f) { return f.t || f.v; }), c0 = mediaCfg();
+        function loadExisting() {
+          var f = existingQ.shift(); if (!f) return;
+          fetch(c0.url.replace(/\/+$/, "") + "/dl/" + g.id + "/thumb/" + f.n, { headers: { Authorization: "Bearer " + c0.secret } }).then(function (r) { return r.ok ? r.blob() : null; }).then(function (b) { if (b) thumbs["k" + f.n] = URL.createObjectURL(b); }).catch(function () {}).then(function () { paint(); loadExisting(); });
+        }
+        function thumbNext() {
+          if (thumbBusy) return; var f = thumbQ.shift(); if (!f) return; thumbBusy = true;
+          var k = fkey(f), type = dlType(f), fin = function (url) { if (url) thumbs[k] = url; thumbBusy = false; paint(); thumbNext(); };
+          if (!added.some(function (x) { return fkey(x) === k; })) return fin(null);
+          if (/^image\/(jpeg|png|webp|gif|avif)$/.test(type)) createImageBitmap(f).then(function (bmp) { return scaled(bmp, 260, 0.7); }).then(function (t) { fin(URL.createObjectURL(t.blob)); }, function () { fin(null); });
+          else if (/^video\/(mp4|webm|quicktime)$/.test(type)) posterOf(f).then(function (b) { return b ? createImageBitmap(b).then(function (bmp) { return scaled(bmp, 260, 0.7); }).then(function (t) { return URL.createObjectURL(t.blob); }) : null; }).then(fin, function () { fin(null); });
+          else fin(null);
+        }
+        function add(list) {
+          var have = {}; added.forEach(function (f) { have[fkey(f)] = 1; });
+          Array.prototype.forEach.call(list, function (f) { if (f.size > 0 && !have[fkey(f)]) { added.push(f); have[fkey(f)] = 1; thumbQ.push(f); } });
+          added.sort(function (a, b) { return a.name.localeCompare(b.name, undefined, { numeric: true }); }); recalc(); paint(); thumbNext();
+        }
+        dz.onclick = function () { pick.click(); }; dz.onkeydown = function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick.click(); } };
+        pick.onchange = function () { add(pick.files); pick.value = ""; };
+        ["dragover", "dragenter"].forEach(function (ev) { dz.addEventListener(ev, function (e) { e.preventDefault(); dz.classList.add("on"); }); });
+        ["dragleave", "drop"].forEach(function (ev) { dz.addEventListener(ev, function (e) { e.preventDefault(); dz.classList.remove("on"); }); });
+        dz.addEventListener("drop", function (e) { if (e.dataTransfer && e.dataTransfer.files) add(e.dataTransfer.files); });
+        function closeAll() { Object.keys(thumbs).forEach(function (k) { URL.revokeObjectURL(thumbs[k]); }); formBox.innerHTML = ""; }
+        cancel.onclick = function () { if (!dlRunning) closeAll(); };
+        save.onclick = function () {
+          if (dlRunning) return;
+          var t = totals(), nextN = info.next, sent = 0, doneN = 0, meta = [], failed = null, idx = 0, total = added.reduce(function (a, f) { return a + f.size; }, 0);
+          dlRunning = true; save.disabled = cancel.disabled = newBtn.disabled = true; dz.style.pointerEvents = "none"; fl.classList.add("busy");
+          Array.prototype.forEach.call(fl.querySelectorAll(".dlx"), function (x) { x.hidden = true; });
+          var bar = h("progress", { max: "100", value: "0" }), label = h("span", { class: "hint" });
+          function show() { var pc = total ? Math.round(sent / total * 100) : 100; bar.value = pc; label.textContent = added.length ? "Uploading… " + doneN + " of " + added.length + " new files, " + pc + "%" : "Saving…"; }
+          if (added.length) { prog.hidden = false; prog.innerHTML = ""; prog.appendChild(bar); prog.appendChild(label); show(); }
+          function one(i) {
+            var f = added[i], n = nextN + i, type = dlType(f);
+            return dlPreviews(f).then(function (pv) {
+              var tasks = [];
+              if (pv.t) tasks.push(dlRetry(function () { return mediaCall("/dl/" + g.id + "/t/" + n, { method: "PUT", body: pv.t }); }, 2));
+              if (pv.v) tasks.push(dlRetry(function () { return mediaCall("/dl/" + g.id + "/v/" + n, { method: "PUT", body: pv.v }); }, 2));
+              return Promise.all(tasks).then(function () { return dlUploadOriginal(g.id, n, f, type, function (b) { sent += b; show(); }); }).then(function (crc) {
+                meta[i] = { n: n, name: f.name, size: f.size, type: type, crc: crc, w: pv.w || 0, h: pv.h || 0, dur: pv.dur || 0 }; doneN++; show();
+              });
+            });
+          }
+          function worker() { if (failed || idx >= added.length) return Promise.resolve(); var i = idx++; return one(i).then(worker, function (e) { failed = failed || e; }); }
+          function finish(ok) { dlRunning = false; newBtn.disabled = false; cancel.disabled = false; dz.style.pointerEvents = ""; fl.classList.remove("busy"); if (ok) return; paint(); recalc(); }
+          status.className = "msg"; status.textContent = "";
+          var pre = added.length ? mediaCall("/dl/" + g.id + "/more", { method: "POST", body: JSON.stringify({ bytes: total, planned: Math.round(total + added.length * 1.2e6), count: added.length }) }).then(function (r) { nextN = Math.max(nextN, r.next || 0); }) : Promise.resolve();
+          pre.then(function () { return Promise.all([worker(), worker(), worker()]); }).then(function () {
+            if (failed) throw failed;
+            var list = t.keep.concat(meta);
+            return mediaCall("/dl/" + g.id + "/commit", { method: "POST", body: JSON.stringify({ files: list }) });
+          }).then(function () {
+            finish(true); closeAll(); msg.className = "msg"; msg.textContent = "Saved: " + t.count + " files in \"" + info.title + "\"."; return refresh();
+          }).catch(function (e) {
+            status.className = "msg err"; status.textContent = "Nothing was changed: " + (e.message || e);
+            // put the gallery back exactly as it was (this also deletes any half-uploaded new files)
+            mediaCall("/dl/" + g.id + "/commit", { method: "POST", body: JSON.stringify({ files: orig }) }).catch(function () {});
+            finish(false); prog.hidden = true; refresh();
+          });
+        };
+        recalc(); paint(); loadExisting();
+      }
     }
     function deleteDelivery(g) {
       var body = h("div", { class: "pk-body" }, [h("p", { text: "Delete \"" + g.title + "\"? Its files are removed right away, the link stops working, and the space is freed. This can't be undone." }), h("p", { class: "msg err" })]);
