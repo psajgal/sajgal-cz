@@ -186,3 +186,4 @@ body.noscroll{overflow:hidden}
 .foot{display:flex;justify-content:flex-end;padding-top:calc(var(--pad)*1.5);padding-bottom:calc(var(--pad)*1.5);border-top:1px solid var(--line);font-size:1rem}
 .foot nav{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:baseline;gap:.5rem 2rem}.foot span{color:var(--muted)}.foot a{color:var(--ink);text-decoration:none}.foot a:hover{text-decoration:underline}
 @media (min-width:900px){.foot{font-size:1.2rem;padding-top:calc(var(--pad)*2);padding-bottom:calc(var(--pad)*2)}.foot nav{gap:.5rem 2.5rem}.foot span{color:var(--ink)}}
+.contact .lic{font-size:1rem;font-weight:400;margin:2rem 0 .25rem;letter-spacing:.02em}

@@ -249,7 +249,9 @@ function imageObjects(items, ctx) {
     ...(p.w && p.h ? { width: p.w, height: p.h } : {}),
     creator: { "@type": "Person", name: NAME, url: SITE + "/" },
     creditText: NAME,
-    copyrightNotice: `© ${YEAR} ${NAME}`
+    copyrightNotice: `© ${YEAR} ${NAME}`,
+    license: SITE + "/contact#licensing",
+    acquireLicensePage: SITE + "/contact#licensing"
   }));
 }
 
@@ -575,6 +577,8 @@ ${tiles}
 ${bio.map((p) => `<p>${esc(p)}</p>`).join("\n")}
 <p>Get in touch:<br>
 ${links}</p>
+<h2 class="lic" id="licensing">Licensing</h2>
+<p>All photos and videos on this site are © ${esc(NAME)}, all rights reserved. To use a photo in print, online or in advertising, ${S.site.email ? `email <a href="mailto:${esc(S.site.email)}">${esc(S.site.email)}</a>` : "get in touch"} with the photo link and how you want to use it.</p>
 </div>
 <figure class="cph"><img src="${esc(A("/images/contact/petr-sajgal-portrait.jpg"))}" alt="Portrait of Petr Šajgal, fashion photographer" width="${PORTRAIT.w}" height="${PORTRAIT.h}" fetchpriority="high" decoding="async"></figure>
 </main>`;
