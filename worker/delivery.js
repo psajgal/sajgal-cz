@@ -399,7 +399,7 @@ export async function deliveryFetch(req, env, ctx, authCheck, h) {
   const galleryHost = host === new URL(galleryBase(env)).hostname;
   if (galleryHost && (path === "/" || path === "/robots.txt")) {
     if (path === "/robots.txt") return new Response("User-agent: *\nDisallow: /\n", { headers: { "Content-Type": "text/plain", ...SEC } });
-    return new Response("Private galleries. If you were sent a link, open it as it was sent to you.", { headers: { "Content-Type": "text/plain; charset=utf-8", ...SEC } });
+    return new Response(null, { status: 302, headers: { Location: "https://sajgal.cz/", "Cache-Control": "no-store", ...SEC } });
   }
   if (req.method !== "GET" && req.method !== "HEAD" && req.method !== "POST") return null;
   const r = await publicRoute(req, env, url, path, ctx);

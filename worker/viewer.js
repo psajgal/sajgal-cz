@@ -5,7 +5,7 @@ export function viewerShell() {
   return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">' +
     '<meta name="robots" content="noindex,nofollow,noarchive"><meta name="referrer" content="no-referrer"><title>Photos | Petr Šajgal</title>' +
     '<link rel="icon" href="https://sajgal.cz/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/_/viewer.css"></head>' +
-    '<body><div id="app"><p class="status">Loading…</p></div><noscript><p class="status">This page needs JavaScript to show the photos.</p></noscript><script src="/_/viewer.js" defer></script></body></html>';
+    '<body><header class="top"><a class="name" href="https://sajgal.cz/">Petr Šajgal</a><a class="pf" href="https://sajgal.cz/">See portfolio ↗</a></header><div id="app"><p class="status">Loading…</p></div><noscript><p class="status">This page needs JavaScript to show the photos.</p></noscript><script src="/_/viewer.js" defer></script></body></html>';
 }
 
 export const VIEWER_CSS = [
@@ -17,6 +17,16 @@ export const VIEWER_CSS = [
   'a{color:inherit}button{font:inherit;color:inherit}',
   'a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid currentColor;outline-offset:3px}',
   '.wrap{padding:var(--pad);max-width:1800px;margin:0 auto}',
+  '.top{display:flex;justify-content:space-between;align-items:center;gap:1rem;padding:.9rem var(--pad);padding-left:max(var(--pad),env(safe-area-inset-left,0));padding-right:max(var(--pad),env(safe-area-inset-right,0));border-bottom:1px solid var(--line)}',
+  '.top a{text-decoration:none;min-height:44px;display:inline-flex;align-items:center}.top .name{font-size:1.2rem;font-weight:400;font-stretch:125%;letter-spacing:.01em}.top .pf{border-bottom:1px solid currentColor;min-height:0;padding:.35rem 0 .1rem}.top a:hover{opacity:.6}',
+  '.gone{max-width:46rem;margin:0 auto;padding:clamp(3rem,14vh,9rem) var(--pad) var(--pad)}',
+  '.gone .eyebrow{margin:0 0 1rem;font-size:.8rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}',
+  '.gone h1{margin:0;font-size:clamp(2.2rem,6vw,4rem);font-weight:300;font-stretch:125%;letter-spacing:-.01em;line-height:1.08}',
+  '.gone p.lead{margin:1.3rem 0 0;font-size:1.15rem;line-height:1.55;max-width:38rem}',
+  '.gone .row{margin-top:2.4rem;display:flex;flex-wrap:wrap;align-items:center;gap:1rem 1.5rem}.gone .count{margin:0;color:var(--muted);font-size:.95rem}',
+  '.gone .stay{background:none;border:0;padding:0;color:var(--muted);text-decoration:underline;cursor:pointer;font-size:.95rem}',
+  '.gone .bar{margin-top:1rem;width:20rem;max-width:100%;height:2px;background:var(--line)}.gone .bar span{display:block;height:2px;width:100%;background:var(--ink);transform-origin:left;animation:shrink 5s linear forwards}',
+  '@keyframes shrink{from{transform:scaleX(0)}to{transform:scaleX(1)}}@media (prefers-reduced-motion:reduce){.gone .bar span{animation:none}}',
   '.status{padding:var(--pad);color:var(--muted)}',
   '.head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:1rem 2rem;padding-bottom:1.25rem;margin-bottom:var(--gap)}',
   '.head h1{margin:0;font-size:clamp(1.5rem,3.2vw,2.4rem);font-weight:300;font-stretch:125%;letter-spacing:-.01em;line-height:1.15}',
@@ -61,7 +71,7 @@ export const VIEWER_JS = [
   'function dur(s){var m=Math.floor(s/60),r=s%60;return m+":"+(r<10?"0":"")+r}',
   'function plural(n,w){return n+" "+w+(n===1?"":"s")}',
   'function clear(){app.innerHTML=""}',
-  'function gone(reason){clear();document.title="Gallery unavailable | Petr Šajgal";app.appendChild(el("div",{class:"box"},[el("h1",{text:reason==="expired"?"This gallery has expired":"Gallery not found"}),el("p",{text:reason==="expired"?"The link was only valid for a limited time. Please ask Petr for a new one.":"The link may be incomplete or the gallery was removed. Please check the link you were sent."}),el("a",{class:"btn ghost",href:"https://sajgal.cz/",text:"sajgal.cz"})]))}',
+  'function gone(reason){clear();var exp=reason==="expired";document.title=(exp?"Gallery expired":"Gallery not found")+" | Petr Šajgal";var mail=el("a",{href:"mailto:info@sajgal.cz",text:"info@sajgal.cz"});var lead=el("p",{class:"lead"});lead.appendChild(document.createTextNode(exp?"Private galleries stay online for a limited time. If you still need the photos, email ":"The link may be incomplete, or the gallery was removed. If you need the photos, email "));lead.appendChild(mail);lead.appendChild(document.createTextNode(" and I\u2019ll send a new link."));var n=5,cnt=el("p",{class:"count",role:"status",text:"Taking you to the portfolio in 5 s\u2026"}),stay=el("button",{type:"button",class:"stay",text:"Stay on this page"}),bar=el("div",{class:"bar","aria-hidden":"true"},[el("span")]);var t=setInterval(function(){n--;if(n<=0){clearInterval(t);location.href="https://sajgal.cz/";return}cnt.textContent="Taking you to the portfolio in "+n+" s\u2026"},1000);function halt(){clearInterval(t);cnt.textContent="";stay.hidden=true;bar.hidden=true}stay.onclick=halt;mail.onclick=halt;app.appendChild(el("div",{class:"gone"},[el("p",{class:"eyebrow",text:"gallery.sajgal.cz"}),el("h1",{text:exp?"This gallery has expired":"Gallery not found"}),lead,el("div",{class:"row"},[el("a",{class:"btn",href:"https://sajgal.cz/",text:"Go to sajgal.cz now"}),cnt,stay]),bar]))}',
   'function locked(){clear();document.title="Private gallery | Petr Šajgal";var inp=el("input",{type:"password",autocomplete:"current-password",placeholder:"Password","aria-label":"Password",required:"required"}),msg=el("p",{class:"err",role:"alert"}),btn=el("button",{type:"submit",class:"btn",text:"Open gallery"});var f=el("form",{},[inp,msg,btn]);f.onsubmit=function(e){e.preventDefault();btn.disabled=true;msg.textContent="";fetch(base+"/auth",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({password:inp.value})}).then(function(r){return r.json().then(function(j){return{ok:r.ok,j:j}})}).then(function(r){btn.disabled=false;if(r.ok)load();else{msg.textContent=r.j.error||"Wrong password.";inp.select()}}).catch(function(){btn.disabled=false;msg.textContent="Could not reach the server. Try again."})};app.appendChild(el("div",{class:"box"},[el("h1",{text:"Private gallery"}),el("p",{text:"Enter the password you were given."}),f]));inp.focus()}',
   'var PLAY="<svg viewBox=\\"0 0 24 24\\"><path d=\\"M8 5v14l11-7z\\"/></svg>";',
   'function render(m){data=m;clear();document.title=m.title+" | Petr Šajgal";items=m.files.filter(function(f){return f.kind==="image"||f.kind==="video"});',
