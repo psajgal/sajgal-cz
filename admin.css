@@ -290,7 +290,7 @@ body.dnd{cursor:grabbing;user-select:none}
 .dlnew{border:1px solid var(--line,#e8e8e8);padding:1rem;margin-bottom:1rem;display:grid;gap:.8rem}.dlfields{display:grid;gap:.6rem;grid-template-columns:repeat(auto-fit,minmax(14rem,1fr))}
 .dlfields label,.mediabody label{display:grid;gap:.25rem;font-size:.9rem}.dlfields input,.dlfields select,.mediabody input[type=text],.mediabody select{font:inherit;padding:.5rem .6rem;border:1px solid #bbb;border-radius:0;background:#fff;width:100%}
 .mediabody label.chk{display:flex;gap:.4rem;align-items:center}
-.dldrop{border:1px dashed #999;padding:1.6rem 1rem;text-align:center;cursor:pointer;color:#555}.dldrop.on,.dldrop:hover{border-color:#000;color:#000;background:#fafafa}
+.dldrop{border:1px dashed #999;padding:1.6rem 1rem;text-align:center;cursor:pointer;color:#555;min-height:14rem;display:flex;align-items:center;justify-content:center;font-size:1.1rem}.dldrop.on,.dldrop:hover{border-color:#000;color:#000;background:#fafafa}
 .dlprog{display:grid;gap:.3rem}.dlprog progress{width:100%;height:8px}
 .dlsum{display:flex;align-items:center;gap:1rem;flex-wrap:wrap;min-height:1.5rem}.dlsum p{margin:0}
 .dlfiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(7.5rem,1fr));gap:.7rem}.dlfiles:empty{display:none}

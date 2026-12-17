@@ -1951,7 +1951,7 @@
   function dlType(f) {
     if (f.type) return f.type;
     var e = (f.name.split(".").pop() || "").toLowerCase();
-    return { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp", gif: "image/gif", avif: "image/avif", mp4: "video/mp4", webm: "video/webm", mov: "video/quicktime" }[e] || "application/octet-stream";
+    return { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp", gif: "image/gif", avif: "image/avif", mp4: "video/mp4", webm: "video/webm", mov: "video/quicktime", mp3: "audio/mpeg", m4a: "audio/mp4", aac: "audio/aac", wav: "audio/wav", ogg: "audio/ogg", flac: "audio/flac" }[e] || "application/octet-stream";
   }
   function vmeta(file) {
     return new Promise(function (res) {
@@ -1975,6 +1975,7 @@
         });
       }).catch(function () { return {}; });
     }
+    if (/^audio\//.test(type)) return vmeta(file).then(function (m) { return { dur: (m && m.dur) || 0 }; }, function () { return {}; });
     if (/^video\/(mp4|webm|quicktime)$/.test(type)) {
       return Promise.all([vmeta(file), posterOf(file)]).then(function (r) {
         var m = r[0], poster = r[1];
@@ -2080,7 +2081,7 @@
         var orig = info.files.slice();
         var fl = h("div", { class: "dlfiles" }), sum = h("p", { class: "hint" }), status = h("p", { class: "msg", role: "status" }), prog = h("div", { class: "dlprog", hidden: "hidden" });
         var pick = h("input", { type: "file", multiple: "multiple", hidden: "hidden" });
-        var dz = h("div", { class: "dldrop", tabindex: "0", role: "button", text: "Drop more photos and videos here, or click to choose" });
+        var dz = h("div", { class: "dldrop", tabindex: "0", role: "button", text: "Drop more photos, videos or audio here, or click to choose" });
         var save = h("button", { type: "button", class: "btn primary", text: "Save changes", disabled: "disabled" }), cancel = h("button", { type: "button", class: "btn", text: "Close" });
         card.innerHTML = "";
         [h("h3", { class: "sec", text: "Files in \"" + info.title + "\"" }), h("p", { class: "hint", text: "Remove files with ✕ (you can undo before saving) and add new ones. Changes apply when you press Save; the link stays the same." }), dz, pick, sum, fl, h("div", { class: "dlbtns" }, [save, cancel]), prog, status].forEach(function (x) { card.appendChild(x); });
@@ -2197,7 +2198,7 @@
       var exp = expirySelect(7), pw = h("input", { type: "text", autocomplete: "off", placeholder: "Optional password", "aria-label": "Password" });
       var pick = h("input", { type: "file", multiple: "multiple", hidden: "hidden" }), sum = h("p", { class: "hint" }), go = h("button", { type: "button", class: "btn primary", text: "Create and upload", disabled: "disabled" });
       var cancel = h("button", { type: "button", class: "btn", text: "Cancel" }), prog = h("div", { class: "dlprog", hidden: "hidden" }), status = h("p", { class: "msg", role: "status" });
-      var dz = h("div", { class: "dldrop", tabindex: "0", role: "button", text: "Drop photos and videos here, or click to choose" });
+      var dz = h("div", { class: "dldrop", tabindex: "0", role: "button", text: "Drop photos, videos or audio here, or click to choose" });
       var fields = h("div", { class: "dlfields" }, [h("label", {}, ["Title", title]), h("label", {}, ["Keep it online for", exp]), h("label", {}, ["Password", pw])]);
       var fl = h("div", { class: "dlfiles" }), clearAll = h("button", { type: "button", class: "link", text: "Remove all", hidden: "hidden" });
       var card = h("div", { class: "dlnew" }, [h("h3", { class: "sec", text: "New delivery" }), fields, dz, pick, h("div", { class: "dlsum" }, [sum, clearAll]), fl, h("div", { class: "dlbtns" }, [go, cancel]), prog, status]);

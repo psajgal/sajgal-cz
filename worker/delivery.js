@@ -36,7 +36,7 @@ function same(a, b) {
   for (let i = 0; i < Math.max(a.length, b.length); i++) r |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0);
   return r === 0;
 }
-const kindOf = (type) => /^image\/(jpeg|png|webp|gif|avif)$/i.test(type) ? "image" : /^video\/(mp4|webm|quicktime)$/i.test(type) ? "video" : "file";
+const kindOf = (type) => /^image\/(jpeg|png|webp|gif|avif)$/i.test(type) ? "image" : /^video\/(mp4|webm|quicktime)$/i.test(type) ? "video" : /^audio\/(mpeg|mp3|mp4|x-m4a|aac|wav|x-wav|wave|ogg|flac|x-flac)$/i.test(type) ? "audio" : "file";
 const safeName = (n, i) => String(n || "").replace(/[\\/:*?"<>|\u0000-\u001f]/g, "_").replace(/^\.+/, "").trim().slice(0, 180) || "file-" + (i + 1);
 const slug = (s) => String(s || "").normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "gallery";
 
@@ -224,7 +224,7 @@ async function publicRoute(req, env, url, path, ctx) {
   if (!o) return jres({ error: "Not found" }, 404);
   const hdr = { ...SEC, "Cache-Control": "private, max-age=600", "Accept-Ranges": "bytes" };
   if (sub !== "f") { hdr["Content-Type"] = "image/jpeg"; return new Response(o.body, { headers: hdr }); }
-  const kind = kindOf(f.type), inline = (kind === "image" || kind === "video") && url.searchParams.get("dl") !== "1";
+  const kind = kindOf(f.type), inline = (kind === "image" || kind === "video" || kind === "audio") && url.searchParams.get("dl") !== "1";
   hdr["Content-Type"] = kind === "file" ? "application/octet-stream" : f.type;
   hdr["Content-Disposition"] = inline ? "inline" : attach(safeName(f.name, f.n));
   if (inline) hdr["Content-Security-Policy"] = "default-src 'none'; sandbox";
